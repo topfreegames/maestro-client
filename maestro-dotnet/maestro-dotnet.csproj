@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);MAESTRO_DOTNET</DefineConstants>
+    <PackageId>Maestro.DotNet</PackageId>
+    <Authors>TFG Co</Authors>
+    <Description>Maestro room client for standalone .NET applications.</Description>
+    <MaestroNativeAssetsDir Condition="'$(MaestroNativeAssetsDir)' == ''">$(MSBuildThisFileDirectory)../_builds/dotnet</MaestroNativeAssetsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../maestro-unity/Maestro.cs" Link="Maestro.cs" />
+    <MaestroNativeAsset Include="$(MaestroNativeAssetsDir)/runtimes/**/native/libmaestro.so;$(MaestroNativeAssetsDir)/runtimes/**/native/libmaestro.dylib" />
+    <None Include="@(MaestroNativeAsset)" Pack="true" PackagePath="runtimes/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="RequireMaestroNativeAssets" BeforeTargets="GenerateNuspec">
+    <Error Condition="'@(MaestroNativeAsset)' == ''"
+           Text="Stage a native Maestro library under $(MaestroNativeAssetsDir)/runtimes/&lt;rid&gt;/native/ before packing." />
+  </Target>
+</Project>

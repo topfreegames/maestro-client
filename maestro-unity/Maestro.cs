@@ -1,8 +1,12 @@
 ﻿using System;
 using System.Threading;
 using System.Runtime.InteropServices;
+#if MAESTRO_DOTNET
+using Debug = MaestroDotnetLog;
+#else
 using UnityEngine;
 using AOT;
+#endif
 
 public class MaestroClient {
   public static bool AutoPingEnable = true;
@@ -19,9 +23,9 @@ public class MaestroClient {
     Left
   }
 
-  [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void DebugLog(string log);
-  [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+  [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void OnTerminating();
 
   private static readonly DebugLog debugLog = DebugWrapper;
@@ -30,14 +34,18 @@ public class MaestroClient {
   private static float PingInterval = 30;
   private static bool initialized = false;
   private static string Metadata = "{}";
+#if !MAESTRO_DOTNET
   private delegate void DebugWrapperDelegate(string log);
+#endif
 
   // Static callback storage for IL2CPP compatibility
   private static OnTerminating userOnTerminatingCallback = null;
   private static readonly OnTerminating onTerminatingWrapper = OnTerminatingStaticWrapper;
   private static readonly IntPtr onTerminatingFunctionPointer = Marshal.GetFunctionPointerForDelegate(onTerminatingWrapper);
 
-  [MonoPInvokeCallback(typeof(DebugWrapperDelegate))] 
+#if !MAESTRO_DOTNET
+  [MonoPInvokeCallback(typeof(DebugWrapperDelegate))]
+#endif
   private static void DebugWrapper(string log) {
 #if DEBUG
     Debug.Log("Maestro:" + log);
@@ -48,7 +56,9 @@ public class MaestroClient {
   /// Static wrapper for OnTerminating callback - required for IL2CPP compatibility.
   /// IL2CPP cannot marshal instance methods or lambdas to native code.
   /// </summary>
+#if !MAESTRO_DOTNET
   [MonoPInvokeCallback(typeof(OnTerminating))]
+#endif
   private static void OnTerminatingStaticWrapper() {
     if (userOnTerminatingCallback != null) {
       userOnTerminatingCallback();
@@ -101,6 +111,9 @@ public class MaestroClient {
       AutoPingEnable = autoPing;
       PingInterval = pingInterval;
       var thread = new Thread(AutopingFunction);
+#if MAESTRO_DOTNET
+      thread.IsBackground = true;
+#endif
       thread.Start();
 
       initialized = true;
@@ -221,48 +234,60 @@ public class MaestroClient {
     private static extern int GetPingIntervalInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_initialize")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool InitializeInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_initialize_with_scheduler_and_id")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool InitializeInternal(IntPtr obj, string scheduler, string id);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "set_debug")]
-    private static extern void LinkDebugInternal([MarshalAs(UnmanagedType.FunctionPtr)] IntPtr debugCal);
+    private static extern void LinkDebugInternal(IntPtr debugCal);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "set_on_terminating")]
-    private static extern void LinkOnTerminatingInternal([MarshalAs(UnmanagedType.FunctionPtr)] IntPtr onTerminatingCal);
+    private static extern void LinkOnTerminatingInternal(IntPtr onTerminatingCal);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_create_client_with_ping_interval")]
     private static extern IntPtr ClientInternal(string maestroApiUrl, int pingInterval);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_ping")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool PingInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_ping_with_metadata")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool PingInternal(IntPtr obj, string metadata);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_occupied")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomOccupiedInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_ready")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomReadyInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_terminated")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomTerminatedInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_terminating")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomTerminatingInternal(IntPtr obj);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_occupied_with_metadata")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomOccupiedInternal(IntPtr obj, string metadata);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_ready_with_metadata")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomReadyInternal(IntPtr obj, string metadata);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_terminated_with_metadata")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomTerminatedInternal(IntPtr obj, string metadata);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_terminating_with_metadata")]
+  [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool RoomTerminatingInternal(IntPtr obj, string metadata);
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_set_ping_interval")]

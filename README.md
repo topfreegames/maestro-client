@@ -154,6 +154,33 @@ Check [RELEASE.md](./RELEASE.md) for instructions
 
 * You should also call `Ping()` method periodically, so that maestro knows that your room server is alive. Call it for example every 30 seconds after the first RoomReady (on room initialization)
 
+### Standalone .NET instructions
+
+Build the shared native library for the target OS and architecture using the instructions above and CMake 3.30 or newer. On macOS, use `libmaestro.dylib`. The vendored macOS restclient-cpp archive is x64, so an arm64 build needs an arm64 restclient-cpp archive supplied with `-DRC_LIB_LOCATION=/path/to/librestclient-cpp.a`. With CMake 4, add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` when configuring this repository.
+
+Stage each native binary in `_builds/dotnet/runtimes/<rid>/native/`. For example, a `linux-x64` build uses `_builds/dotnet/runtimes/linux-x64/native/libmaestro.so`. An Apple Silicon build uses `_builds/dotnet/runtimes/osx-arm64/native/libmaestro.dylib`. The package includes the runtimes you stage.
+
+```sh
+dotnet pack maestro-dotnet/maestro-dotnet.csproj -c Release -o _builds/nuget -p:PackageVersion=1.0.0-local
+dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-local --source "$PWD/_builds/nuget"
+```
+
+The managed assembly targets .NET Standard 2.0. Call the same room APIs from a .NET application.
+
+```csharp
+MaestroClient.Initialize("http://localhost:5000", scheduler: "my-scheduler", id: "my-room");
+MaestroClient.UpdateStatus(MaestroClient.Status.Ready);
+```
+
+Omit the scheduler and room ID to read `MAESTRO_SCHEDULER_NAME` and `MAESTRO_ROOM_ID` from the process environment. Pass `autoPing: false` if your host calls `MaestroClient.Ping()` on its own schedule.
+
+Run the integration check against a local native build with the .NET 10 SDK.
+
+```sh
+dotnet run --project tests/maestro-dotnet -p:MaestroNativeLibrary="$PWD/_builds/mac/lib/libmaestro.dylib"
+dotnet run --project tests/maestro-dotnet -p:MaestroNativeLibrary="$PWD/_builds/mac/lib/libmaestro.dylib" -- --auto-ping
+```
+
 ### C++ instructions
 
 * Same as unity, using the C++ sources inside cpplib directly or compiling the shared library with the instructions above.
