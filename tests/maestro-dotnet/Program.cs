@@ -22,6 +22,7 @@ var baseUrl = $"http://127.0.0.1:{port}";
 listener.Prefixes.Add(baseUrl + "/");
 listener.Start();
 var requests = Channel.CreateUnbounded<Request>();
+int rejectNextPing = 0;
 var server = ServeRequests();
 
 if (args.Contains("--auto-ping"))
@@ -50,6 +51,25 @@ else
 
     Check(MaestroClient.Address == address, "address");
     using var addressRequest = await ExpectRequest("GET", "address");
+
+    Interlocked.Exchange(ref rejectNextPing, 1);
+    Check(!MaestroClient.TryPing(MaestroClient.Status.Ready, 0), "rejected ready acknowledgement");
+    using var initialReady = await ExpectRequest("PUT", "ping");
+    CheckRoomState(initialReady.RootElement, MaestroClient.Status.Ready, 0);
+
+    Check(MaestroClient.TryPing(MaestroClient.Status.Ready, 0), "accepted ready acknowledgement");
+    using var readyPing = await ExpectRequest("PUT", "ping");
+    CheckRoomState(readyPing.RootElement, MaestroClient.Status.Ready, 0);
+
+    Check(MaestroClient.TryPing(MaestroClient.Status.Occupied, 1, metadata), "occupied acknowledgement");
+    using var occupiedPing = await ExpectRequest("PUT", "ping");
+    CheckRoomState(occupiedPing.RootElement, MaestroClient.Status.Occupied, 1);
+    CheckMetadata(occupiedPing.RootElement);
+
+    MaestroClient.Ping();
+    using var legacyPing = await ExpectRequest("PUT", "ping");
+    Check(legacyPing.RootElement.GetProperty("status").GetString() == "pending", "explicit pings leave legacy state alone");
+    Check(legacyPing.RootElement.GetProperty("running_matches").GetInt32() == 0, "legacy match count");
 
     MaestroClient.SetRunningMatches(7);
     foreach (var status in Enum.GetValues<MaestroClient.Status>())
@@ -116,7 +136,12 @@ async Task ServeRequests()
             var body = await reader.ReadToEndAsync();
             var request = new Request(context.Request.HttpMethod, path, body);
 
-            var response = Encoding.UTF8.GetBytes(path.EndsWith("/address") ? address : success);
+            string payload = success;
+            if (path.EndsWith("/address"))
+                payload = address;
+            else if (path.EndsWith("/ping") && Interlocked.Exchange(ref rejectNextPing, 0) == 1)
+                payload = """{"success":false}""";
+            var response = Encoding.UTF8.GetBytes(payload);
             context.Response.ContentLength64 = response.Length;
             await context.Response.OutputStream.WriteAsync(response);
             context.Response.Close();
@@ -144,10 +169,10 @@ async Task<JsonDocument> ExpectRequest(string method, string route, string? even
     return json;
 }
 
-static void CheckRoomState(JsonElement payload, MaestroClient.Status status)
+static void CheckRoomState(JsonElement payload, MaestroClient.Status status, int runningMatches = 7)
 {
     Check(payload.GetProperty("status").GetString() == status.ToString().ToLowerInvariant(), "room status");
-    Check(payload.GetProperty("running_matches").GetInt32() == 7, "running match count");
+    Check(payload.GetProperty("running_matches").GetInt32() == runningMatches, "running match count");
 }
 
 static void CheckMetadata(JsonElement payload)

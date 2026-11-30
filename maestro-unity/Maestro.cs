@@ -207,6 +207,25 @@ public class MaestroClient {
     PingInternal(maestroClient, metadata);
   }
 
+#if MAESTRO_DOTNET
+  /// <summary>Sends the supplied state in a single ping and returns the rooms API acknowledgement.</summary>
+  public static bool TryPing(Status status, int runningMatches, string metadata = null) {
+    if (!IsInitialized) return false;
+    if (runningMatches < 0) throw new ArgumentOutOfRangeException(nameof(runningMatches));
+
+    string wireStatus;
+    switch (status) {
+      case Status.Ready: wireStatus = "ready"; break;
+      case Status.Occupied: wireStatus = "occupied"; break;
+      case Status.Terminating: wireStatus = "terminating"; break;
+      case Status.Terminated: wireStatus = "terminated"; break;
+      default: throw new ArgumentOutOfRangeException(nameof(status));
+    }
+
+    return PingWithStatusInternal(maestroClient, wireStatus, runningMatches, metadata ?? Metadata);
+  }
+#endif
+
   public static string PlayerEvent(Event playerEvent) {
     if (!IsInitialized) return "";
     IntPtr ptr;
@@ -340,6 +359,12 @@ public class MaestroClient {
   [return: MarshalAs(UnmanagedType.I1)]
 #endif
     private static extern bool PingInternal(IntPtr obj, string metadata);
+
+#if MAESTRO_DOTNET
+  [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_ping_with_status")]
+  [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool PingWithStatusInternal(IntPtr obj, string status, int runningMatches, string metadata);
+#endif
 
   [DllImport("libmaestro", CallingConvention = CallingConvention.Cdecl, EntryPoint = "internal_room_occupied")]
 #if MAESTRO_DOTNET

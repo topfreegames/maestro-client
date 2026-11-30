@@ -3,7 +3,7 @@
     <TargetFramework>netstandard2.0</TargetFramework>
     <DefineConstants>$(DefineConstants);MAESTRO_DOTNET</DefineConstants>
     <PackageId>Maestro.DotNet</PackageId>
-    <PackageVersion>1.0.0-alpha.1</PackageVersion>
+    <PackageVersion>1.0.0-alpha.2</PackageVersion>
     <Authors>TFG Co</Authors>
     <Description>Maestro room client for standalone .NET applications.</Description>
     <MaestroNativeAssetsDir Condition="'$(MaestroNativeAssetsDir)' == ''">$(MSBuildThisFileDirectory)../_builds/dotnet</MaestroNativeAssetsDir>

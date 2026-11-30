@@ -164,19 +164,20 @@ Linux runtime images need `libcurl.so.4`. For example, Ubuntu 24.04 images such 
 
 ```sh
 dotnet pack maestro-dotnet/maestro-dotnet.csproj -c Release -o _builds/nuget
-dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-alpha.1 --source "$PWD/_builds/nuget"
+dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-alpha.2 --source "$PWD/_builds/nuget"
 ```
 
 The managed assembly targets .NET Standard 2.0. Call the same room APIs from a .NET application.
 
 ```csharp
-MaestroClient.Initialize("http://localhost:5000", scheduler: "my-scheduler", id: "my-room");
-MaestroClient.UpdateStatus(MaestroClient.Status.Ready);
+MaestroClient.Initialize("http://localhost:5000", scheduler: "my-scheduler", id: "my-room", autoPing: false);
+if (!MaestroClient.TryPing(MaestroClient.Status.Ready, runningMatches: 0))
+    throw new InvalidOperationException("Maestro did not acknowledge room readiness.");
 ```
 
 Supply both the scheduler and room ID, or omit both to read `MAESTRO_SCHEDULER_NAME` and `MAESTRO_ROOM_ID` from the process environment. Invalid startup settings raise an exception and can be corrected before retrying. Pass `autoPing: false` if your host calls `MaestroClient.Ping()` on its own schedule.
 
-Use the .NET host's shutdown lifecycle to drain the room and report `Terminating` and `Terminated`. The standalone package rejects the Unity-specific `onTerminatingFunction` parameter so the host keeps ownership of SIGTERM.
+For Maestro-managed rooms, look up the public address at startup and wait for an acknowledged `Ready` ping with zero matches. Allow a short delay for validation-room removal before subscribing to NATS. Send `Occupied` as soon as a battle is running and include the current battle count in every ping. Use the .NET host's shutdown lifecycle to send `Terminating` while the room drains. The standalone package rejects the Unity-specific `onTerminatingFunction` parameter so the host keeps ownership of SIGTERM.
 
 Run the integration check against a local native build with the .NET 10 SDK.
 

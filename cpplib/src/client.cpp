@@ -102,10 +102,14 @@ bool Client::room_occupied(std::string metadata) {
 }
 
 bool Client::ping(std::string metadata) {
-  if (metadata.empty()) {
-    metadata = "{}";
-  }
+  return send_ping(metadata, nullptr, 0);
+}
 
+bool Client::ping(const std::string& status, int running_matches, const std::string& metadata) {
+  return send_ping(metadata, &status, running_matches);
+}
+
+bool Client::send_ping(const std::string& metadata, const std::string* reported_status, int reported_matches) {
   try {
     std::string put_url = (boost::format("/scheduler/%s/rooms/%s/ping")
         % this->room_scheduler % this->room_id).str();
@@ -114,8 +118,10 @@ bool Client::ping(std::string metadata) {
     RestClient::Response r;
     {
       std::lock_guard<std::mutex> lock(this->conn_mutex);
+      const std::string& ping_status = reported_status ? *reported_status : this->status;
+      int ping_matches = reported_status ? reported_matches : this->running_matches.load();
       std::string putBody = (boost::format("{\"timestamp\": %ld, \"status\": \"%s\", \"metadata\":%s, \"running_matches\": %d}")
-          % timestamp % this->status % metadata % this->running_matches.load()).str();
+          % timestamp % ping_status % (metadata.empty() ? "{}" : metadata) % ping_matches).str();
       r = this->conn->put(put_url, putBody);
     }
 
