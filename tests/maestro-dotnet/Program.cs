@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -25,8 +26,10 @@ var server = ServeRequests();
 
 if (args.Contains("--auto-ping"))
 {
-    MaestroClient.Initialize(baseUrl, scheduler, room, pingInterval: 1, onTerminatingFunction: () => { });
+    var elapsed = Stopwatch.StartNew();
+    MaestroClient.Initialize(baseUrl, scheduler, room, pingInterval: 0.5f);
     using var automaticPing = await ExpectRequest("PUT", "ping");
+    Check(elapsed.Elapsed >= TimeSpan.FromMilliseconds(400), "fractional auto-ping interval");
     Check(automaticPing.RootElement.GetProperty("status").GetString() == "pending", "initial room status");
 }
 else
@@ -34,7 +37,16 @@ else
     if (args.Contains("--environment"))
         MaestroClient.Initialize(baseUrl, autoPing: false);
     else
+    {
+        CheckThrows<NotSupportedException>(() =>
+            MaestroClient.Initialize(baseUrl, scheduler, room, onTerminatingFunction: () => { }));
+        CheckThrows<ArgumentOutOfRangeException>(() =>
+            MaestroClient.Initialize(baseUrl, scheduler, room, pingInterval: 0));
+        CheckThrows<InvalidOperationException>(() =>
+            MaestroClient.Initialize(baseUrl, scheduler, "", autoPing: false));
+        Check(MaestroClient.Address == null, "failed initialization must leave the client uninitialized");
         MaestroClient.Initialize(baseUrl, scheduler, room, autoPing: false, metadata: metadata);
+    }
 
     Check(MaestroClient.Address == address, "address");
     using var addressRequest = await ExpectRequest("GET", "address");
@@ -154,6 +166,19 @@ static void Check(bool condition, string message)
 {
     if (!condition)
         throw new InvalidOperationException(message);
+}
+
+static void CheckThrows<TException>(Action action) where TException : Exception
+{
+    try
+    {
+        action();
+    }
+    catch (TException)
+    {
+        return;
+    }
+    throw new InvalidOperationException($"Expected {typeof(TException).Name}");
 }
 
 record Request(string Method, string Path, string Body);

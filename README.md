@@ -158,11 +158,13 @@ Check [RELEASE.md](./RELEASE.md) for instructions
 
 Build the shared native library for the target OS and architecture using the instructions above and CMake 3.30 or newer. On macOS, use `libmaestro.dylib`. The vendored macOS restclient-cpp archive is x64, so an arm64 build needs an arm64 restclient-cpp archive supplied with `-DRC_LIB_LOCATION=/path/to/librestclient-cpp.a`. With CMake 4, add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` when configuring this repository.
 
-Stage each native binary in `_builds/dotnet/runtimes/<rid>/native/`. For example, a `linux-x64` build uses `_builds/dotnet/runtimes/linux-x64/native/libmaestro.so`. An Apple Silicon build uses `_builds/dotnet/runtimes/osx-arm64/native/libmaestro.dylib`. The package includes the runtimes you stage.
+`build_libs.sh` stages Linux x64 and arm64 binaries in `_builds/dotnet/runtimes/<rid>/native/`. Pack requires both `linux-x64/native/libmaestro.so` and `linux-arm64/native/libmaestro.so`. To include Apple Silicon, stage `osx-arm64/native/libmaestro.dylib` as well. Rebuild these assets from the same source revision as the managed wrapper so it can release native strings.
+
+Linux runtime images need `libcurl.so.4`. For example, Ubuntu 24.04 images such as `mcr.microsoft.com/dotnet/aspnet:10.0` can install it with `apt-get update && apt-get install -y --no-install-recommends libcurl4t64`.
 
 ```sh
-dotnet pack maestro-dotnet/maestro-dotnet.csproj -c Release -o _builds/nuget -p:PackageVersion=1.0.0-local
-dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-local --source "$PWD/_builds/nuget"
+dotnet pack maestro-dotnet/maestro-dotnet.csproj -c Release -o _builds/nuget
+dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-alpha.1 --source "$PWD/_builds/nuget"
 ```
 
 The managed assembly targets .NET Standard 2.0. Call the same room APIs from a .NET application.
@@ -172,7 +174,9 @@ MaestroClient.Initialize("http://localhost:5000", scheduler: "my-scheduler", id:
 MaestroClient.UpdateStatus(MaestroClient.Status.Ready);
 ```
 
-Omit the scheduler and room ID to read `MAESTRO_SCHEDULER_NAME` and `MAESTRO_ROOM_ID` from the process environment. Pass `autoPing: false` if your host calls `MaestroClient.Ping()` on its own schedule.
+Supply both the scheduler and room ID, or omit both to read `MAESTRO_SCHEDULER_NAME` and `MAESTRO_ROOM_ID` from the process environment. Invalid startup settings raise an exception and can be corrected before retrying. Pass `autoPing: false` if your host calls `MaestroClient.Ping()` on its own schedule.
+
+Use the .NET host's shutdown lifecycle to drain the room and report `Terminating` and `Terminated`. The standalone package rejects the Unity-specific `onTerminatingFunction` parameter so the host keeps ownership of SIGTERM.
 
 Run the integration check against a local native build with the .NET 10 SDK.
 
