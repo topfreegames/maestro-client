@@ -1,6 +1,7 @@
 #include "../include/client.h"
 #include <boost/format.hpp>
 #include <cstring>
+#include <cstdlib>
 #include <csignal>
 
 using namespace Maestro;
@@ -25,6 +26,10 @@ extern "C" {
     char* res = (char *)malloc(strlen(str) + 1);
     strcpy(res, str);
     return res;
+  }
+
+  void internal_free_string(char *str) {
+    std::free(str);
   }
 
   void signal_handler(int signumber) {
@@ -67,6 +72,10 @@ extern "C" {
 
   bool internal_ping_with_metadata(Client* obj, const char * metadata){
     return obj->ping(metadata);
+  }
+
+  bool internal_ping_with_status(Client* obj, const char* status, int running_matches, const char* metadata) {
+    return obj->ping(status, running_matches, metadata);
   }
 
   bool internal_room_ready_with_metadata(Client* obj, const char * metadata) {

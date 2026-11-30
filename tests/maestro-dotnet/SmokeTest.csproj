@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MaestroPackageVersion)' == ''">
+    <ProjectReference Include="../../maestro-dotnet/maestro-dotnet.csproj" />
+    <None Include="$(MaestroNativeLibrary)" Condition="'$(MaestroNativeLibrary)' != ''"
+          CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MaestroPackageVersion)' != ''">
+    <PackageReference Include="Maestro.DotNet" Version="$(MaestroPackageVersion)" />
+  </ItemGroup>
+</Project>

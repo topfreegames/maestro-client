@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);MAESTRO_DOTNET</DefineConstants>
+    <PackageId>Maestro.DotNet</PackageId>
+    <PackageVersion>1.0.0-alpha.2</PackageVersion>
+    <Authors>TFG Co</Authors>
+    <Description>Maestro room client for standalone .NET applications.</Description>
+    <MaestroNativeAssetsDir Condition="'$(MaestroNativeAssetsDir)' == ''">$(MSBuildThisFileDirectory)../_builds/dotnet</MaestroNativeAssetsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../maestro-unity/Maestro.cs" Link="Maestro.cs" />
+    <MaestroNativeAsset Include="$(MaestroNativeAssetsDir)/runtimes/**/native/libmaestro.so;$(MaestroNativeAssetsDir)/runtimes/**/native/libmaestro.dylib" />
+    <None Include="@(MaestroNativeAsset)" Pack="true" PackagePath="runtimes/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="RequireMaestroNativeAssets" BeforeTargets="GenerateNuspec">
+    <Error Condition="!Exists('$(MaestroNativeAssetsDir)/runtimes/linux-x64/native/libmaestro.so')"
+           Text="Stage libmaestro.so for linux-x64 under $(MaestroNativeAssetsDir)/runtimes/linux-x64/native/ before packing." />
+    <Error Condition="!Exists('$(MaestroNativeAssetsDir)/runtimes/linux-arm64/native/libmaestro.so')"
+           Text="Stage libmaestro.so for linux-arm64 under $(MaestroNativeAssetsDir)/runtimes/linux-arm64/native/ before packing." />
+  </Target>
+</Project>

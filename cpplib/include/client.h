@@ -28,6 +28,7 @@ namespace Maestro
       int ping_interval;
       std::atomic<int> running_matches;
       void ping_loop();
+      bool send_ping(const std::string& metadata, const std::string* reported_status, int reported_matches);
       std::string room_id;
       std::string room_scheduler;
       std::string status;
@@ -47,6 +48,7 @@ namespace Maestro
       bool initialize();
       bool initialize(std::string scheduler, std::string id);
       bool ping(std::string metadata);
+      bool ping(const std::string& status, int running_matches, const std::string& metadata);
       void set_maestro_api_url(std::string maestro_api_url);
       bool room_occupied(std::string metadata);
       bool room_ready(std::string metadata);

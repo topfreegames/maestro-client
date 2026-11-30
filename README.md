@@ -154,6 +154,38 @@ Check [RELEASE.md](./RELEASE.md) for instructions
 
 * You should also call `Ping()` method periodically, so that maestro knows that your room server is alive. Call it for example every 30 seconds after the first RoomReady (on room initialization)
 
+### Standalone .NET instructions
+
+Build the shared native library for the target OS and architecture using the instructions above and CMake 3.30 or newer. On macOS, use `libmaestro.dylib`. The vendored macOS restclient-cpp archive is x64, so an arm64 build needs an arm64 restclient-cpp archive supplied with `-DRC_LIB_LOCATION=/path/to/librestclient-cpp.a`. With CMake 4, add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` when configuring this repository.
+
+`build_libs.sh` stages Linux x64 and arm64 binaries in `_builds/dotnet/runtimes/<rid>/native/`. Pack requires both `linux-x64/native/libmaestro.so` and `linux-arm64/native/libmaestro.so`. To include Apple Silicon, stage `osx-arm64/native/libmaestro.dylib` as well. Rebuild these assets from the same source revision as the managed wrapper so it can release native strings.
+
+Linux runtime images need `libcurl.so.4`. For example, Ubuntu 24.04 images such as `mcr.microsoft.com/dotnet/aspnet:10.0` can install it with `apt-get update && apt-get install -y --no-install-recommends libcurl4t64`.
+
+```sh
+dotnet pack maestro-dotnet/maestro-dotnet.csproj -c Release -o _builds/nuget
+dotnet add /path/to/app.csproj package Maestro.DotNet --version 1.0.0-alpha.2 --source "$PWD/_builds/nuget"
+```
+
+The managed assembly targets .NET Standard 2.0. Call the same room APIs from a .NET application.
+
+```csharp
+MaestroClient.Initialize("http://localhost:5000", scheduler: "my-scheduler", id: "my-room", autoPing: false);
+if (!MaestroClient.TryPing(MaestroClient.Status.Ready, runningMatches: 0))
+    throw new InvalidOperationException("Maestro did not acknowledge room readiness.");
+```
+
+Supply both the scheduler and room ID, or omit both to read `MAESTRO_SCHEDULER_NAME` and `MAESTRO_ROOM_ID` from the process environment. Invalid startup settings raise an exception and can be corrected before retrying. Pass `autoPing: false` if your host calls `MaestroClient.Ping()` on its own schedule.
+
+For Maestro-managed rooms, look up the public address at startup and wait for an acknowledged `Ready` ping with zero matches. Allow a short delay for validation-room removal before subscribing to NATS. Send `Occupied` as soon as a battle is running and include the current battle count in every ping. Use the .NET host's shutdown lifecycle to send `Terminating` while the room drains. The standalone package rejects the Unity-specific `onTerminatingFunction` parameter so the host keeps ownership of SIGTERM.
+
+Run the integration check against a local native build with the .NET 10 SDK.
+
+```sh
+dotnet run --project tests/maestro-dotnet -p:MaestroNativeLibrary="$PWD/_builds/mac/lib/libmaestro.dylib"
+dotnet run --project tests/maestro-dotnet -p:MaestroNativeLibrary="$PWD/_builds/mac/lib/libmaestro.dylib" -- --auto-ping
+```
+
 ### C++ instructions
 
 * Same as unity, using the C++ sources inside cpplib directly or compiling the shared library with the instructions above.
